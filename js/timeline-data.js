@@ -2228,22 +2228,22 @@ window.TIMELINE_DATA = {
     "phases": [
       {
         "label": "Censito operativo 2025",
-        "color": "#2463FF",
+        "color": "#FF6B00",
         "height": 900
       },
       {
         "label": "In costruzione",
-        "color": "#4EBBFF",
+        "color": "#FF8C00",
         "height": 700
       },
       {
         "label": "Opere preliminari",
-        "color": "#8AA6FF",
+        "color": "#FFB000",
         "height": 500
       },
       {
         "label": "Pianificato",
-        "color": "#B7D2FF",
+        "color": "#FFE21A",
         "height": 320
       }
     ],

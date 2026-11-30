@@ -220,8 +220,16 @@ function renderDatacenterFloor(){
  for(const town of graph.towns)for(const part of town.parts){const phase=graph.phases[part.phase],poly=part.worldPoints.map(p=>project(p[0],p[1],z));path(poly,'#ffffff44',phase.color,.5);hits.push({e:datacenterCard(town),poly})}
  ctx.setLineDash([3,8]);for(const [x,y] of [[0,0],[4162,0],[4162,DATA.sceneHeight],[0,DATA.sceneHeight]])path([project(x,y,DATA.maps.z),project(x,y,z)],'#ffffff20',null,.8);ctx.setLineDash([]);
 }
+function renderDatacenterLegend(){
+ const graph=DATA.datacenters,z=graph.z;
+ // Keep the legend on the same plane and baseline as the layer 5 legend.
+ for(const [i,phase] of graph.phases.entries()){
+  const x=220+i*1000;
+  groundLabel({text:phase.label,x:x+75,y:2350,z,rotation:0,size:36,weight:'500',swatch:phase.color});
+ }
+}
 function renderDatacenterColumns(section){
- const graph=DATA.datacenters,z=graph.z,divider=DATA.maps.z,faces=[],factor=co2Growth;
+ const graph=DATA.datacenters,z=graph.z,divider=DATA.maps.z,faces=[],factor=isPlanView()?1:co2Growth;
  dcColumnState={factor,phaseHeights:graph.phases.map(p=>p.height*factor),parts:graph.towns.reduce((n,t)=>n+t.parts.length,0),maxZ:z+Math.max(...graph.phases.map(p=>p.height))*factor,layerGap:divider-z};
  if(factor<.0001)return;
  for(const town of graph.towns)for(const part of town.parts){
@@ -231,7 +239,7 @@ function renderDatacenterColumns(section){
   if(Math.abs(high-top)<.001){const center=town.worldCenter;faces.push({town,phase,poly:points.map(p=>project(p[0],p[1],top)),depth:project(center[0],center[1],top).depth,top:true})}
  }
  faces.sort((a,b)=>b.depth-a.depth);
- for(const face of faces){ctx.save();ctx.globalAlpha=face.top ? .98 : .78;path(face.poly,'#dce8ff66',face.phase.color,face.top ? .9 : .45);ctx.restore();hits.push({e:datacenterCard(face.town),poly:face.poly})}
+ for(const face of faces){ctx.save();ctx.globalAlpha=face.top ? .88 : .3;path(face.poly,'#dce8ff44',face.phase.color,face.top ? .9 : .35);ctx.restore();hits.push({e:datacenterCard(face.town),poly:face.poly})}
 }
 function mapCard(){const view=DATA.maps.views[activeMapView];return {id:'layer5-map',category:'Layer 5 · Cincia alpestre - Finlandia',title:'Nidificazione della cincia alpestre',subtitle:view.title.replace('ATLANTE ORNITOLOGICO ',''),image:view.portraitImage,links:DATA.maps.links,texts:[DATA.maps.description,...view.sources]}}
 function renderMapLayer(){
@@ -337,7 +345,14 @@ function render(){if(!ready)return;layerTextQueue=[];ctx=baseCtx;foregroundCtx.c
  // Draw the wall under transparent surfaces, then reveal only pixels closer to the camera.
  wallOccluders=[];captureWallOccluders=false;renderImaginationWall();captureWallOccluders=true;
  renderCrossLayerWires('behind');
- renderDatacenterFloor();renderDatacenterColumns('lower');renderMapLayer();renderDatacenterColumns('upper');layerTextBlock([{text:'Data center censiti e in programma in Finlandia',frontLines:['Data Center censiti e in','programma in Finlandia'],x:220,y:2380,z:DATA.datacenters.z,rotation:0,size:60,frontSize:44,weight:'700'}],{x:-280,y:0,z:DATA.datacenters.z+130,rotation:0,centerLines:true,lineHeight:1.05});renderPopulationFloor();renderEnergyFloor();renderCo2();renderEnergyGraph();renderPopulationGraph();renderVolumes();
+ renderDatacenterFloor();
+ if(isPlanView()){
+  // In overhead view draw the complete map first, then put layer 6 on top of it.
+  renderMapLayer();renderDatacenterColumns('lower');renderDatacenterColumns('upper');renderDatacenterLegend();
+ }else{
+  renderDatacenterColumns('lower');renderMapLayer();renderDatacenterColumns('upper');renderDatacenterLegend();
+ }
+ layerTextBlock([{text:'Data center censiti e in programma in Finlandia',frontLines:['Data Center censiti e in','programma in Finlandia'],x:220,y:2380,z:DATA.datacenters.z,rotation:0,size:60,frontSize:44,weight:'700'}],{x:-280,y:0,z:DATA.datacenters.z+130,rotation:0,centerLines:true,lineHeight:1.05});renderPopulationFloor();renderEnergyFloor();renderCo2();renderEnergyGraph();renderPopulationGraph();renderVolumes();
  const corners=[[0,0],[4162,0],[4162,DATA.sceneHeight],[0,DATA.sceneHeight]].map(p=>project(...p));path(corners,'#ffffff30',planeFill(.82));texture(DATA.groundImage,corners[0],corners[1],corners[3]);if(isPlanView()){for(const label of DATA.groundLabels||[])groundLabel(label)}else{
  for(const label of DATA.groundLabels||[])if(label.bandFrom===undefined)groundLabel(label);
  for(const title of (DATA.groundLabels||[]).filter(l=>l.bandFrom!==undefined&&l.weight==='800')){
@@ -412,6 +427,12 @@ function renderGraphPreview(kind){
 }
 function openEvent(e,preserveCrossLayer=false){if(e.wireIndex!==undefined){openCrossLayerConnection(e.wireIndex);return}if(!preserveCrossLayer)activeCrossLayerNavigation=null;const dc=e.id==='layer6-datacenters';$('dcInfoPanel').hidden=!dc;$('detail').setAttribute('data-dc',String(dc));if(dc){const town=DATA.datacenters.towns.find(t=>t.code===e.focusTown);$('dcSelection').textContent=town?'Comune selezionato: '+town.code+' · '+town.name:''}const graphKind={'graph-co2-indicators':'co2','graph-energy-sources':'energy','graph-population-sources':'population'}[e.id];$('detail').setAttribute('data-graph',String(!!graphKind));$('graphPreview').hidden=!graphKind;if(graphKind)renderGraphPreview(graphKind);else $('graphPreviewPlot').replaceChildren();$('mapSingleLegend').hidden=e.id!=='layer5-map';if(e.id==='layer5-map')DATA.maps.views[activeMapView].counts.forEach((count,i)=>{$('singleMapCount'+i).textContent=count});$('detail').setAttribute('data-map',String(e.id==='layer5-map'||e.id==='layer6-datacenters'));$('detail').removeAttribute('data-layout');$('mapComparePanel').hidden=true;selected=e;hideTip();$('detail').hidden=false;$('category').textContent=(DATA.events.includes(e)?'Layer 1 · ':'')+e.category+(e.case?' · Caso studio':'');$('title').textContent=e.title;$('detailSubtitle').hidden=!e.subtitle;$('detailSubtitle').textContent=e.subtitle||'';$('detailVideoWrap').hidden=!e.video;if(e.video){if($('detailVideo').src!==e.video.cardEmbed)$('detailVideo').src=e.video.cardEmbed}else{$('detailVideo').src='about:blank'}$('photo').hidden=!!e.video||!e.image;if(e.image&&!e.video){$('photo').src=e.image;$('photo').alt=e.title}else{$('photo').removeAttribute('src')}$('description').replaceChildren(...e.texts.map(text=>{const p=document.createElement('p');p.className='copy';p.textContent=text;return p}));for(const link of e.links||[]){const p=document.createElement('p'),a=document.createElement('a');p.className='copy';a.textContent=link.label;a.setAttribute('href',link.href);a.setAttribute('target','_blank');a.setAttribute('rel','noopener noreferrer');p.append(a);$('description').append(p)}updateLinkedNav();syncMapControls();dirty=true}
 function closeDetail(){$('detailVideoWrap').hidden=true;$('detailVideo').src='about:blank';activeCrossLayerNavigation=null;$('detailSubtitle').hidden=true;$('dcInfoPanel').hidden=true;$('detail').removeAttribute('data-dc');$('graphPreview').hidden=true;$('detail').removeAttribute('data-graph');$('mapSingleLegend').hidden=true;$('detail').removeAttribute('data-layout');$('mapComparePanel').hidden=true;selected=null;$('detail').hidden=true;updateLinkedNav();syncMapControls();dirty=true}
+function syncDatacenterLegend(){
+ const oldColors=['#2463FF','#4EBBFF','#8AA6FF','#B7D2FF'];
+ document.querySelectorAll('#dcInfoPanel .dcLegend .dcSwatch').forEach((swatch,i)=>{if(DATA.datacenters.phases[i])swatch.style.background=DATA.datacenters.phases[i].color});
+ document.querySelectorAll('#dcInfoPanel .dcPortrait svg [fill]').forEach(node=>{const index=oldColors.indexOf(node.getAttribute('fill'));if(index>=0&&DATA.datacenters.phases[index])node.setAttribute('fill',DATA.datacenters.phases[index].color)});
+}
+syncDatacenterLegend();
 $('close').onclick=()=>{closeDetail();canvas.focus()};
 function reset(){Object.assign(camera,defaultCamera());fit();hideTip();dirty=true}
 function closeViewMenu(){$('viewMenu').hidden=true;$('view').setAttribute('aria-expanded','false')}
